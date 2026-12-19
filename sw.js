@@ -1,9 +1,9 @@
 // Offline cache. Bump VERSION when any file changes; the app then updates the
 // next time it is opened with internet.
-const VERSION = 'readspell-1.3.0';
+const VERSION = 'readspell-1.3.1';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'js/app.js', 'js/engine.js', 'js/content.js', 'js/speech.js',
   'fonts/andika-400.woff2', 'fonts/andika-700.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
-  'icons/maskable-192.png', 'icons/maskable-512.png'];
+  'apple-touch-icon.png', 'icons/apple-touch-icon-167.png', 'icons/apple-touch-icon-152.png', 'icons/favicon-32.png', 'icons/maskable-192.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

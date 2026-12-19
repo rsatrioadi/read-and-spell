@@ -2,7 +2,7 @@ import { GPCS } from './content.js';
 import * as E from './engine.js';
 import * as TTS from './speech.js';
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 
 // Android/Chrome install prompt: keep the event and offer our own button.
 let installEvt = null;
