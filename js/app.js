@@ -2,7 +2,13 @@ import { GPCS } from './content.js';
 import * as E from './engine.js';
 import * as TTS from './speech.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
+
+// Android/Chrome install prompt: keep the event and offer our own button.
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; document.getElementById('install')?.removeAttribute('hidden'); });
+addEventListener('appinstalled', () => { installEvt = null; document.getElementById('install')?.setAttribute('hidden', ''); });
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const KEY = 'readspell.v1';
 const course = E.buildCourse();
 const app = document.getElementById('app');
@@ -96,10 +102,18 @@ function home() {
     <div class="stat"><b>${doneToday}</b><span>done today</span></div>
   </div>
   ${speechWarning()}
+  <button class="btn" id="install" style="width:100%;margin-top:4px" ${installEvt && !standalone() ? '' : 'hidden'}>Install app on this device</button>
   <div class="hold"><button id="adult">Grown-ups: press and hold<i></i></button></div>`;
   $('#go')?.addEventListener('click', () => startSession(E.buildSession(course, state, today())));
   $('#extra')?.addEventListener('click', () => startSession(E.extraSession(course, state)));
   holdToOpen($('#adult'), grownups);
+  $('#install').addEventListener('click', async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    await installEvt.userChoice.catch(() => {});
+    installEvt = null;
+    $('#install')?.setAttribute('hidden', '');
+  });
 }
 
 function speechWarning() {
@@ -574,7 +588,7 @@ async function offlineStatus() {
   if (!el) return;
   let msg = `Version ${VERSION}. `;
   if (!('serviceWorker' in navigator)) msg += 'Offline mode is not available in this browser.';
-  else if (navigator.serviceWorker.controller) msg += 'Ready to use offline.';
+  else if (navigator.serviceWorker.controller) msg += 'Ready to use offline.' + (standalone() ? ' Installed.' : ' To install: browser menu, then Add to Home screen or Install app.');
   else msg += 'Open the app once more with internet to finish setting up offline use.';
   el.textContent = msg;
 }

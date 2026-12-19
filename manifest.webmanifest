@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Read and spell",
   "short_name": "Read & spell",
   "description": "Phonics and spelling practice following the UK curriculum. Works offline.",
@@ -9,9 +10,19 @@
   "background_color": "#f3f6ff",
   "theme_color": "#23408e",
   "lang": "en-GB",
+  "dir": "ltr",
+  "categories": ["education", "kids"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/phone-home.png", "sizes": "824x1830", "type": "image/png", "form_factor": "narrow", "label": "Home screen with today's practice" },
+    { "src": "screenshots/phone-spell.png", "sizes": "824x1830", "type": "image/png", "form_factor": "narrow", "label": "Listen and spell with the on-screen keyboard" },
+    { "src": "screenshots/tablet-read.png", "sizes": "2048x1280", "type": "image/png", "form_factor": "wide", "label": "Read a word and find it" }
   ]
 }

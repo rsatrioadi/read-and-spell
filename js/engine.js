@@ -258,7 +258,8 @@ export function makeQuestion(course, state, id, rng = Math.random) {
   const q = { id, type: it.type, isNew, unit };
   if (it.type === 'gpc') {
     const g = GPCS[it.key];
-    const pool = [...(unit.taught || [])].map((k) => GPCS[k]).filter((x) => x.ph !== g.ph && x.g !== g.g);
+    const sameSound = new Set(Object.values(GPCS).filter((x) => x.ph === g.ph).map((x) => x.g));
+    const pool = [...(unit.taught || [])].map((k) => GPCS[k]).filter((x) => !sameSound.has(x.g));
     const seenG = new Set([g.g]);
     const opts = [];
     for (const x of shuffle(pool, rng)) {

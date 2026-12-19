@@ -11,6 +11,7 @@ npx http-server -p 8080 .     # local test
 node --test tests/            # 17 engine tests
 node tests/e2e.mjs            # browser checks, phone + tablet (needs the server running)
 node tests/e2e-types.mjs      # every question type
+node tests/pwa-check.mjs      # Chrome installability (serve the folder at /read-and-spell/ on :8090)
 ```
 
 To publish an update: change files, bump `VERSION` in `sw.js`, upload. The app picks it up the next time it is opened online.
@@ -72,6 +73,10 @@ Not yet evaluated: real-device speech quality, and whether the child engages and
 - MDN. SpeechSynthesisVoice.localService. https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService
 
 Font: Andika by SIL International (Open Font License), designed for beginning readers.
+
+## Installing on Android
+
+Open the site in Chrome. After a tap and about 30 seconds, an "Install app on this device" button appears on the home screen of the app (or use Chrome's menu, then Install app / Add to Home screen). The manifest has 192 and 512 px icons, separate maskable icons, screenshots for Chrome's richer install sheet, and a service worker with a fetch handler, which meets Chrome's install criteria (web.dev/articles/install-criteria).
 
 ## Deploying (GitHub Pages)
 
