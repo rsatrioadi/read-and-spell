@@ -17,8 +17,8 @@ await p.waitForTimeout(100);
 const v2 = await p.evaluate(() => __spoken.at(-1));
 console.log('after reload voice:', v2.voice, '| html lang:', await p.evaluate(() => document.documentElement.lang));
 // grown-ups switch back to GB
-await p.click('#quit'); const btn = await p.$('#adult'); const bb = await btn.boundingBox();
-await p.mouse.move(bb.x + 5, bb.y + 5); await p.mouse.down(); await p.waitForTimeout(1700); await p.mouse.up();
+await p.click('#quit'); await p.click('#adult'); const [x, y] = (await p.textContent('.prompt')).match(/\d+/g).map(Number);
+for (const d of String(x * y)) await p.click(`.pad button[data-k="${d}"]`); await p.click('.pad button[data-k="enter"]');
 await p.waitForSelector('#dia'); await p.click('#dia button[data-d="gb"]'); await p.waitForTimeout(200);
 console.log('grown-ups GB voice:', (await p.evaluate(() => __spoken.at(-1))).voice, '| option text:', await p.textContent('#voice option'));
 console.log(errs.length ? 'ERRORS ' + errs.join('|') : 'no script errors');

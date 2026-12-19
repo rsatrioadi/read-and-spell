@@ -2,7 +2,7 @@ import { GPCS } from './content.js';
 import * as E from './engine.js';
 import * as TTS from './speech.js';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 // Android/Chrome install prompt: keep the event and offer our own button.
 let installEvt = null;
@@ -113,10 +113,10 @@ function home() {
   </div>
   ${speechWarning()}
   <button class="btn" id="install" style="width:100%;margin-top:4px" ${installEvt && !standalone() ? '' : 'hidden'}>Install app on this device</button>
-  <div class="hold"><button id="adult">Grown-ups: press and hold<i></i></button></div>`;
+  <div class="hold"><button id="adult">Grown-ups</button></div>`;
   $('#go')?.addEventListener('click', () => startSession(E.buildSession(course, state, today())));
   $('#extra')?.addEventListener('click', () => startSession(E.extraSession(course, state)));
-  holdToOpen($('#adult'), grownups);
+  $('#adult').addEventListener('click', gate);
   $('#install').addEventListener('click', async () => {
     if (!installEvt) return;
     installEvt.prompt();
@@ -139,13 +139,40 @@ function streakDays() {
   return n;
 }
 
-function holdToOpen(btn, fn) {
-  let t;
-  const start = (e) => { e.preventDefault(); btn.classList.add('on'); t = setTimeout(() => { btn.classList.remove('on'); fn(); }, 1500); };
-  const end = () => { clearTimeout(t); btn.classList.remove('on'); };
-  btn.addEventListener('pointerdown', start);
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, end));
-  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter') fn(); });
+// Grown-ups gate: a tap, then a sum a 7-year-old is unlikely to know
+// (two-digit times one-digit). Replaces press-and-hold, which Android's
+// long-press context menu can interrupt.
+function gate() {
+  TTS.stop();
+  const a = 12 + Math.floor(Math.random() * 8), b = 3 + Math.floor(Math.random() * 6);
+  let typed = '';
+  app.innerHTML = `
+  <div class="top"><h1 class="grow" style="font-size:30px">Grown-ups</h1><button class="x" id="back" aria-label="Back">×</button></div>
+  <div class="stage">
+    <p class="prompt">What is ${a} × ${b}?</p>
+    <div class="answer" id="ans"></div>
+    <div class="kb pad">${[[1, 2, 3], [4, 5, 6], [7, 8, 9], ['back', 0, 'enter']].map((r) => `<div>${r.map((k) => `<button data-k="${k}" class="${k === 'enter' ? 'wide go' : k === 'back' ? 'wide' : ''}" aria-label="${k === 'back' ? 'Delete' : k === 'enter' ? 'OK' : k}">${k === 'back' ? '⌫' : k === 'enter' ? 'OK' : k}</button>`).join('')}</div>`).join('')}</div>
+  </div>`;
+  const draw = () => { $('#ans').innerHTML = `${esc(typed)}<span class="caret"></span>`; };
+  const press = (k) => {
+    if (k === 'back') typed = typed.slice(0, -1);
+    else if (k === 'enter') {
+      if (+typed === a * b) return grownups();
+      $('#ans').classList.add('no');
+      setTimeout(() => { typed = ''; $('#ans')?.classList.remove('no'); if ($('#ans')) draw(); }, 600);
+      return;
+    } else if (typed.length < 4) typed += k;
+    draw();
+  };
+  $$('.pad button').forEach((btn) => btn.addEventListener('click', () => press(btn.dataset.k)));
+  const onKey = (e) => {
+    if (!$('.pad')) return removeEventListener('keydown', onKey);
+    if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('back'); else if (e.key === 'Enter') press('enter'); else return;
+    e.preventDefault();
+  };
+  addEventListener('keydown', onKey);
+  $('#back').addEventListener('click', home);
+  draw();
 }
 
 // ---------- setup ----------

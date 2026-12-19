@@ -84,8 +84,13 @@ for (const [label, dev] of [['phone', devices['Pixel 7']], ['tablet', devices['i
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check(`${label}: no sideways scrolling`, !wide);
   // grown-ups (hold)
-  const b = await page.$('#adult'); const box = await b.boundingBox();
-  await page.mouse.move(box.x + 10, box.y + 10); await page.mouse.down(); await page.waitForTimeout(1700); await page.mouse.up();
+  await page.click('#adult');
+  const sum = await page.textContent('.prompt'); const [x, y] = sum.match(/\d+/g).map(Number);
+  await page.click('.pad button[data-k="1"]'); await page.click('.pad button[data-k="enter"]'); // wrong answer first
+  await page.waitForTimeout(700);
+  check(`${label}: wrong sum keeps the gate shut`, !(await page.$('.week')));
+  for (const d of String(x * y)) await page.click(`.pad button[data-k="${d}"]`);
+  await page.click('.pad button[data-k="enter"]');
   await page.waitForSelector('.week');
   await page.screenshot({ path: `${OUT}/${label}-3-grownups.png`, fullPage: true });
   check(`${label}: grown-ups page opens with progress`, (await page.$$('.urow')).length === 55);
