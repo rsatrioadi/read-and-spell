@@ -1,5 +1,5 @@
 // Text to speech with the browser's built-in engine (Web Speech API).
-// Prefers a British English voice that runs on the device (localService), so it
+// Prefers a British (or, if chosen, American) English voice that runs on the device (localService), so it
 // keeps working offline. Android: install "English (United Kingdom)" in the
 // phone's text-to-speech settings. iPhone/iPad: British voices are built in.
 
@@ -7,6 +7,9 @@ const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
 let voices = [];
 let chosen = null;
 let rate = 0.85;
+let dialect = 'gb'; // 'gb' or 'us'
+const NAME = { gb: 'British', us: 'American' };
+const REGION = { gb: 'United Kingdom', us: 'United States' };
 const listeners = new Set();
 
 export const supported = () => !!synth && typeof SpeechSynthesisUtterance !== 'undefined';
@@ -14,9 +17,11 @@ export const supported = () => !!synth && typeof SpeechSynthesisUtterance !== 'u
 function score(v) {
   const lang = (v.lang || '').replace('_', '-').toLowerCase();
   let s = 0;
-  if (lang === 'en-gb') s += 100;
-  else if (lang.startsWith('en-gb')) s += 90;
-  else if (lang === 'en-ie' || lang === 'en-au' || lang === 'en-nz') s += 40;
+  const want = 'en-' + dialect;
+  const near = dialect === 'gb' ? ['en-ie', 'en-au', 'en-nz'] : ['en-ca'];
+  if (lang === want) s += 100;
+  else if (lang.startsWith(want)) s += 90;
+  else if (near.includes(lang)) s += 40;
   else if (lang.startsWith('en')) s += 20;
   else return -1;
   if (v.localService) s += 30;
@@ -31,8 +36,9 @@ function refresh() {
   listeners.forEach((f) => f(voices));
 }
 
-export function init(prefName, r) {
+export function init(prefName, r, d) {
   if (r) rate = r;
+  if (d) dialect = d;
   if (!supported()) return;
   refresh();
   if (prefName) chosen = voices.find((v) => v.name === prefName) || null;
@@ -47,6 +53,10 @@ export const list = () => voices;
 export const current = () => chosen || voices[0] || null;
 export function setVoice(name) { chosen = voices.find((v) => v.name === name) || null; }
 export function setRate(r) { rate = r; }
+// Switching accent re-ranks voices and drops a hand-picked voice.
+export function setDialect(d) { dialect = d; chosen = null; refresh(); }
+export const dialectName = () => NAME[dialect];
+export const regionName = () => REGION[dialect];
 
 // Status for the grown-up screen.
 export function status() {
@@ -54,7 +64,7 @@ export function status() {
   const v = current();
   if (!v) return { ok: false, msg: 'No English voice found yet.' };
   const lang = (v.lang || '').replace('_', '-').toLowerCase();
-  if (!lang.startsWith('en-gb')) return { ok: true, warn: true, msg: `Using ${v.name} (${v.lang}). Install a British English voice for UK pronunciation.` };
+  if (!lang.startsWith('en-' + dialect)) return { ok: true, warn: true, msg: `Using ${v.name} (${v.lang}). Install an ${NAME[dialect]} English voice, English (${REGION[dialect]}), for the right accent.` };
   return { ok: true, msg: `Using ${v.name} (${v.lang})${v.localService ? ', works offline' : ', may need internet'}.` };
 }
 
@@ -68,7 +78,7 @@ export function say(parts, opts = {}) {
   const v = current();
   return chunks.reduce((p, text) => p.then(() => new Promise((res) => {
     const u = new SpeechSynthesisUtterance(text);
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = dialect === 'us' ? 'en-US' : 'en-GB';
     u.rate = opts.rate || rate;
     u.pitch = 1;
     let done = false;

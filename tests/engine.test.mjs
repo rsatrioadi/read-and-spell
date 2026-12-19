@@ -166,3 +166,17 @@ test('C9: confusion strand covers th, c/ch/sh, vowels, oo/ee/y, v/z/final sounds
   assert.ok(items.filter((i) => i.startsWith('trap:')).length >= 40);
   for (const u of conf) assert.ok(course.units.findIndex((x) => x.id === u.after) < u.idx, 'confusion unit before its phonics');
 });
+
+// C10 British / American setting
+test('C10: American course swaps spellings but keeps the same item ids', () => {
+  const gb = E.buildCourse('gb'), us = E.buildCourse('us');
+  assert.deepEqual([...gb.items.keys()], [...us.items.keys()]);
+  assert.equal(us.items.get('spell:mum').word, 'mom');
+  assert.equal(us.items.get('read:mum').word, 'mom');
+  assert.ok(us.items.get('spell:mum').segs, 'mom decodable');
+  assert.equal(us.items.get('cew:centre').word, 'center');
+  assert.equal(us.items.get('cew:favourite').word, 'favorite');
+  assert.equal(gb.items.get('cew:centre').word, 'centre');
+  const diff = [...us.items.keys()].filter((k) => us.items.get(k).word !== gb.items.get(k).word);
+  assert.ok(diff.length >= 5 && diff.length <= 10, diff.join(','));
+});

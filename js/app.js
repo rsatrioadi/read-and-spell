@@ -2,7 +2,7 @@ import { GPCS } from './content.js';
 import * as E from './engine.js';
 import * as TTS from './speech.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 // Android/Chrome install prompt: keep the event and offer our own button.
 let installEvt = null;
@@ -10,7 +10,7 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt 
 addEventListener('appinstalled', () => { installEvt = null; document.getElementById('install')?.setAttribute('hidden', ''); });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const KEY = 'readspell.v1';
-const course = E.buildCourse();
+let course = E.buildCourse();
 const app = document.getElementById('app');
 
 // ---------- storage ----------
@@ -27,7 +27,17 @@ function save() {
 }
 navigator.storage?.persist?.().catch(() => {});
 
-TTS.init(state.settings.voice, state.settings.rate);
+course = E.buildCourse(state.settings.dialect);
+TTS.init(state.settings.voice, state.settings.rate, state.settings.dialect);
+function setDialect(d) {
+  state.settings.dialect = d;
+  state.settings.voice = '';
+  course = E.buildCourse(d);
+  TTS.setDialect(d);
+  document.documentElement.lang = d === 'us' ? 'en-US' : 'en-GB';
+  save();
+}
+document.documentElement.lang = state.settings.dialect === 'us' ? 'en-US' : 'en-GB';
 
 // ---------- helpers ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -66,7 +76,7 @@ function markedWord(m) {
   return esc(m).replace(/\[(.*?)\]/g, '<span class="tricky">$1</span>');
 }
 function parsedFor(word) {
-  const it = course.items.get('spell:' + word);
+  const it = [...course.items.values()].find((x) => x.type === 'spell' && x.word === word);
   if (it?.segs) return it.segs;
   return E.parseWord(word, new Set(Object.keys(GPCS)));
 }
@@ -144,15 +154,20 @@ function setup(first) {
   const suggested = stages.find((s) => s.stage === 'Phase 5')?.idx ?? 0;
   app.innerHTML = `
   <div class="top"><h1 class="grow" style="font-size:30px">${first ? 'Welcome' : 'Starting point'}</h1>${first ? '' : '<button class="x" id="back" aria-label="Back">×</button>'}</div>
-  <p>This page is for a grown-up. Pick where to start. Everything before it is treated as known but still comes back for quick checks, and anything he gets wrong is practised again.</p>
+  <div class="panel">
+    <b>English accent and spelling</b>
+    <div class="row" style="margin-top:8px" id="dia">${['gb', 'us'].map((d) => `<button class="btn" data-d="${d}" aria-pressed="${(state.settings.dialect || 'gb') === d}" style="flex:1;${(state.settings.dialect || 'gb') === d ? 'background:var(--blue);color:#fff' : ''}">${d === 'gb' ? 'British' : 'American'}</button>`).join('')}</div>
+    <p class="muted" style="font-size:14px">Changes the voice and a few spellings (centre or center, favourite or favorite, mum or mom). The lessons follow the UK phonics order either way.</p>
+  </div>
+  <p>This page is for a grown-up. Choose the accent, then pick where to start. Everything before it is treated as known but still comes back for quick checks, and anything he gets wrong is practised again.</p>
   <div class="opts" style="margin:14px 0">
     ${stages.map((s) => `<button class="opt" data-idx="${s.idx}" style="font-size:19px;text-align:left">${esc(s.stage)}<span class="muted" style="font-weight:400;font-size:15px;margin-left:auto">${esc(stageHint(s.stage))}</span></button>`).join('')}
   </div>
   <div class="panel">
     <b>Voice check</b>
-    <p class="muted" style="font-size:15px">Tap the speaker. You should hear a British voice say "ship, chip, three".</p>
+    <p class="muted" style="font-size:15px">Tap the speaker to hear "ship, chip, three" in <span id="dn">${TTS.dialectName()}</span> English.</p>
     <div class="row">${sayBtn('test', 'test')}<span id="vs" style="font-size:15px"></span></div>
-    <p class="muted" style="font-size:14px">Android: Settings, then Text-to-speech, install "English (United Kingdom)" so speech works offline. iPhone and iPad have British voices built in.</p>
+    <p class="muted" style="font-size:14px">Android: Settings, then Text-to-speech, install "English (<span id="rn">${TTS.regionName()}</span>)" so speech works offline. iPhone and iPad have British and American voices built in.</p>
   </div>`;
   speakers.test = ['ship, chip, three'];
   bindSay();
@@ -169,6 +184,15 @@ function setup(first) {
     });
   });
   $('#back')?.addEventListener('click', grownups);
+  bindDialect(() => { $('#dn').textContent = TTS.dialectName(); $('#rn').textContent = TTS.regionName(); $('#vs').textContent = TTS.status().msg; });
+}
+function bindDialect(after) {
+  $$('#dia button').forEach((b) => b.addEventListener('click', () => {
+    setDialect(b.dataset.d);
+    $$('#dia button').forEach((x) => { const on = x === b; x.setAttribute('aria-pressed', on); x.style.background = on ? 'var(--blue)' : ''; x.style.color = on ? '#fff' : ''; });
+    after?.();
+    TTS.say(['ship, chip, three']);
+  }));
 }
 function stageHint(s) {
   return { 'Phase 2': 'first letter sounds', 'Phase 3': 'digraphs like sh, ai', 'Phase 4': 'blends like fr, st', 'Phase 5': 'other spellings, a-e', 'Year 2': 'spelling rules', 'Years 3-4': 'prefixes and word list' }[s] || '';
@@ -203,7 +227,7 @@ function next() {
 
 function teachGpc(q) {
   const g = GPCS[q.key];
-  const examples = q.unit.words.map((w) => ({ w, segs: course.items.get('spell:' + w)?.segs })).filter((x) => x.segs?.some((s) => s.key === q.key)).slice(0, 4);
+  const examples = q.unit.items.map((id) => course.items.get(id)).filter((it) => it.type === 'spell' && it.segs?.some((s) => s.key === q.key)).map((it) => ({ w: it.word, segs: it.segs })).slice(0, 4);
   frame(`<div class="teach">
     <span class="label">New sound</span>
     <div class="g">${esc(g.g.replace('-', '_'))}</div>
@@ -523,14 +547,19 @@ function grownups() {
     <div class="chips" style="margin-top:8px">${trouble.length ? trouble.map(([id, x]) => `<span>${esc(label(id))} ×${x.bad}</span>`).join('') : '<span style="background:var(--okbg)">Nothing yet</span>'}</div>
   </div>
   <div class="panel">
+    <b>English accent and spelling</b>
+    <div class="row" style="margin-top:8px" id="dia">${['gb', 'us'].map((d) => `<button class="btn" data-d="${d}" aria-pressed="${(state.settings.dialect || 'gb') === d}" style="flex:1;${(state.settings.dialect || 'gb') === d ? 'background:var(--blue);color:#fff' : ''}">${d === 'gb' ? 'British' : 'American'}</button>`).join('')}</div>
+    <p class="muted" style="font-size:14px">Changes the voice and a few spellings (centre or center, favourite or favorite, mum or mom). The lessons follow the UK phonics order either way.</p>
+  </div>
+  <div class="panel">
     <b>Speech</b>
     <p class="${s.ok && !s.warn ? 'okn' : 'warn'}" style="font-size:15px">${esc(s.msg)}</p>
     <label for="voice">Voice</label>
-    <select id="voice"><option value="">Automatic (best British voice)</option>${voices.map((v) => `<option value="${esc(v.name)}" ${v.name === state.settings.voice ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})${v.localService ? '' : ' online'}</option>`).join('')}</select>
+    <select id="voice"><option value="">Automatic (best ${TTS.dialectName()} voice)</option>${voices.map((v) => `<option value="${esc(v.name)}" ${v.name === state.settings.voice ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})${v.localService ? '' : ' online'}</option>`).join('')}</select>
     <label for="rate">Speed: <span id="rv">${state.settings.rate}</span></label>
     <input type="range" id="rate" min="0.6" max="1.1" step="0.05" value="${state.settings.rate}">
     <div class="row" style="margin-top:10px">${sayBtn('test', 'Test', true)}</div>
-    <p class="muted" style="font-size:14px">Android: Settings, then Text-to-speech, then install voice data for English (United Kingdom). iPhone/iPad: Settings, Accessibility, Spoken Content, Voices, English (UK).</p>
+    <p class="muted" style="font-size:14px">Android: Settings, then Text-to-speech, then install voice data for English (${TTS.regionName()}). iPhone/iPad: Settings, Accessibility, Spoken Content, Voices, English (${state.settings.dialect === 'us' ? 'US' : 'UK'}).</p>
   </div>
   <div class="panel">
     <b>Daily amount</b>
@@ -560,6 +589,7 @@ function grownups() {
   speakers.test = ['The quick brown fox jumps over the lazy dog.'];
   bindSay();
   $('#back').addEventListener('click', home);
+  bindDialect(() => grownups());
   $('#voice').addEventListener('change', (e) => { state.settings.voice = e.target.value; TTS.setVoice(e.target.value); save(); TTS.say(['Hello. This is my voice.']); });
   $('#rate').addEventListener('input', (e) => { state.settings.rate = +e.target.value; $('#rv').textContent = e.target.value; TTS.setRate(+e.target.value); save(); });
   $('#np').addEventListener('change', (e) => { state.settings.newPerDay = clamp(+e.target.value, 0, 15); save(); });

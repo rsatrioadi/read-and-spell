@@ -11,6 +11,7 @@ npx http-server -p 8080 .     # local test
 node --test tests/            # 17 engine tests
 node tests/e2e.mjs            # browser checks, phone + tablet (needs the server running)
 node tests/e2e-types.mjs      # every question type
+node tests/e2e-dialect.mjs    # British/American switch
 node tests/pwa-check.mjs      # Chrome installability (serve the folder at /read-and-spell/ on :8090)
 ```
 

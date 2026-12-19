@@ -1,6 +1,6 @@
 // Pure logic: course building, word parsing, spaced review scheduling and
 // question generation. No DOM here, so it can be tested in Node.
-import { GPCS, UNITS, RULE_UNITS, CONFUSION_UNITS, CEW_LISTS, SENTENCES } from './content.js';
+import { GPCS, UNITS, RULE_UNITS, CONFUSION_UNITS, CEW_LISTS, SENTENCES, US_SPELLING } from './content.js';
 
 // ---------- words and graphemes ----------
 
@@ -63,7 +63,8 @@ const range = (s, n) => Array.from({ length: n }, (_, k) => s + k);
 
 // ---------- course ----------
 
-export function buildCourse() {
+export function buildCourse(dialect = 'gb') {
+  const v = (w) => (dialect === 'us' && US_SPELLING[w]) || w;
   const order = [];
   for (const u of UNITS) {
     order.push({ ...u, kind: 'phonics' });
@@ -88,21 +89,21 @@ export function buildCourse() {
       for (const k of u.gpcs) add(u, { id: 'gpc:' + k, type: 'gpc', key: k });
       const cew = [...u.cew];
       u.words.forEach((w, n) => {
-        add(u, { id: 'read:' + w, type: 'read', word: w });
-        add(u, { id: 'spell:' + w, type: 'spell', word: w, segs: parseWord(w, u.taught) });
-        if (n % 3 === 2 && cew.length) { const c = cew.shift(); add(u, { id: 'cew:' + plain(c), type: 'cew', word: plain(c), marked: c }); }
+        add(u, { id: 'read:' + w, type: 'read', word: v(w) });
+        add(u, { id: 'spell:' + w, type: 'spell', word: v(w), segs: parseWord(v(w), u.taught) });
+        if (n % 3 === 2 && cew.length) { const c = cew.shift(); add(u, { id: 'cew:' + plain(c), type: 'cew', word: v(plain(c)), marked: v(plain(c)) === plain(c) ? c : v(plain(c)) }); }
       });
-      for (const c of cew) add(u, { id: 'cew:' + plain(c), type: 'cew', word: plain(c), marked: c });
+      for (const c of cew) add(u, { id: 'cew:' + plain(c), type: 'cew', word: v(plain(c)), marked: v(plain(c)) === plain(c) ? c : v(plain(c)) });
       for (const [text, ans] of u.yn || []) add(u, { id: 'yn:' + text, type: 'yn', text, answer: ans });
       for (const text of u.dict || []) add(u, { id: 'dict:' + text, type: 'dict', text });
     } else if (u.kind === 'rule') {
       u.taught = new Set(taught);
       const cew = [...u.cew];
       u.words.forEach((w, n) => {
-        add(u, { id: 'spell:' + w, type: 'spell', word: w, segs: null });
-        if (n % 2 === 1 && cew.length) { const c = cew.shift(); add(u, { id: 'cew:' + plain(c), type: 'cew', word: plain(c), marked: c }); }
+        add(u, { id: 'spell:' + w, type: 'spell', word: v(w), segs: null });
+        if (n % 2 === 1 && cew.length) { const c = cew.shift(); add(u, { id: 'cew:' + plain(c), type: 'cew', word: v(plain(c)), marked: v(plain(c)) === plain(c) ? c : v(plain(c)) }); }
       });
-      for (const c of cew) add(u, { id: 'cew:' + plain(c), type: 'cew', word: plain(c), marked: c });
+      for (const c of cew) add(u, { id: 'cew:' + plain(c), type: 'cew', word: v(plain(c)), marked: v(plain(c)) === plain(c) ? c : v(plain(c)) });
     } else {
       u.taught = new Set(taught);
       const pairs = u.pairs || [], traps = u.traps || [];
@@ -113,7 +114,7 @@ export function buildCourse() {
       }
     }
   });
-  return { units: order, items };
+  return { units: order, items, dialect };
 }
 
 export const isCapital = (w) => /^[A-Z]/.test(w) && w !== w.toUpperCase();
@@ -132,7 +133,7 @@ export const INTERVALS = [0, 1, 2, 4, 8, 16, 30];
 export const SECURE_BOX = 4; // counts as "passed" for unit progress
 
 export function newState() {
-  return { v: 1, items: {}, cur: 0, days: {}, stars: 0, settings: { newPerDay: 6, reviewsPerDay: 14, rate: 0.85, voice: '' }, started: false };
+  return { v: 1, items: {}, cur: 0, days: {}, stars: 0, settings: { newPerDay: 6, reviewsPerDay: 14, rate: 0.85, voice: '', dialect: 'gb' }, started: false };
 }
 
 export function record(state, id, correct, today) {
