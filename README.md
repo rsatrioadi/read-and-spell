@@ -80,4 +80,4 @@ Open the site in Chrome. After a tap and about 30 seconds, an "Install app on th
 
 ## Deploying (GitHub Pages)
 
-Live at https://rsatrioadi.github.io/read-and-spell/. Pages serves `main` from the root folder, so every push to `main` redeploys. GitHub caches files for about 10 minutes, so an update can take that long to reach the device. `.nojekyll` makes Pages serve the files as they are.
+Live at https://satrio.rukmono.id/read-and-spell/ (GitHub Pages, custom domain). Pages serves `main` from the root folder, so every push to `main` redeploys. GitHub caches files for about 10 minutes, so an update can take that long to reach the device. `.nojekyll` makes Pages serve the files as they are.

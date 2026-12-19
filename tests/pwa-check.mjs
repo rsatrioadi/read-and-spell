@@ -20,8 +20,8 @@ check('name/short_name, start_url, display standalone', !!(m.name && m.short_nam
 const sizes = m.icons.map((i) => i.sizes + ':' + i.purpose);
 check('192 and 512 icons, separate maskable', ['192x192:any', '512x512:any', '192x192:maskable', '512x512:maskable'].every((s) => sizes.includes(s)));
 for (const u of [...m.icons.map((i) => i.src), ...m.screenshots.map((s) => s.src)]) {
-  const r = await p.request.get(new globalThis.URL(u, man.url).href);
-  check(`${u} loads`, r.ok());
+  const ok = await p.evaluate(async (h) => (await fetch(h, { cache: 'no-store' })).ok, new globalThis.URL(u, man.url).href);
+  check(`${u} loads`, ok);
 }
 const inst = await cdp.send('Page.getInstallabilityErrors');
 check('Chrome reports no installability errors', inst.installabilityErrors.length === 0, JSON.stringify(inst.installabilityErrors));
