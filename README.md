@@ -73,6 +73,6 @@ Not yet evaluated: real-device speech quality, and whether the child engages and
 
 Font: Andika by SIL International (Open Font License), designed for beginning readers.
 
-## Deploying (Cloudflare Pages)
+## Deploying (GitHub Pages)
 
-Cloudflare dashboard, Workers & Pages, Create, Pages, Connect to Git, pick this repo. Framework preset: None. Build command: empty. Build output directory: `/`. Every push to `main` redeploys. `_headers` stops browsers caching `sw.js` and `index.html`, so updates arrive on the next online visit.
+Live at https://rsatrioadi.github.io/read-and-spell/. Pages serves `main` from the root folder, so every push to `main` redeploys. GitHub caches files for about 10 minutes, so an update can take that long to reach the device. `.nojekyll` makes Pages serve the files as they are.
