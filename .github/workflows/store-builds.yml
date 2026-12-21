@@ -11,6 +11,8 @@ jobs:
   web-tests:
     name: Web app tests and store screenshots
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +36,13 @@ jobs:
           node store/screenshots.mjs
       - uses: actions/upload-artifact@v4
         with: { name: store-screenshots, path: store/screenshots }
+      - name: Save the screenshots on the store-release branch
+        if: github.ref == 'refs/heads/store-release'
+        run: |
+          git add store/screenshots
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update store screenshots [skip ci]"
+          git push
 
   android:
     name: Android (Google Play bundle)

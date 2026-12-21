@@ -32,21 +32,11 @@ for (const [name, [w, h, s]] of Object.entries(TARGETS)) {
   await page.waitForSelector('.opt');
   await page.click('.opt[data-idx="0"]');          // start at the beginning
   await page.waitForSelector('#go');
-  // One session first so the home screen shows stars and progress.
+  // First session: keep the first new-sound card and the first of each question type.
   await page.click('#go');
-  for (let n = 0; n < 80 && !(await page.$('#home')); n++) {
-    await page.waitForTimeout(20);
-    if (await page.$('.teach')) { await page.click('#ok'); continue; }
-    await answer(page, true);
-  }
-  await page.click('#home').catch(() => {});
-  await page.waitForSelector('.stats');
-  await shot('1-home');
-  // Second session: keep the first new-sound card and the first of each question type.
-  await page.click('#go').catch(() => page.click('#extra'));
   const want = ['teach', 'gpc', 'read', 'spell', 'yn', 'pair'];
   const got = new Set();
-  for (let n = 0; n < 80 && !(await page.$('#home')) && got.size < want.length; n++) {
+  for (let n = 0; n < 120 && !(await page.$('#home')); n++) {
     await page.waitForTimeout(40);
     if (await page.$('.teach')) {
       if (!got.has('teach')) { got.add('teach'); await shot(`${2 + want.indexOf('teach')}-teach`); }
@@ -56,6 +46,9 @@ for (const [name, [w, h, s]] of Object.entries(TARGETS)) {
     if (want.includes(t) && !got.has(t)) { got.add(t); await shot(`${2 + want.indexOf(t)}-${t}`); }
     await answer(page, true);
   }
+  if (await page.$('#home')) { await page.waitForTimeout(300); await shot('8-done'); await page.click('#home'); }
+  await page.waitForSelector('.stats');
+  await shot('1-home');
   console.log(name, 'captured', [...got].join(', ') || 'nothing beyond home');
   await ctx.close();
 }
