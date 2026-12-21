@@ -1,1 +1,22 @@
-{"name":"reading-app","private":true,"type":"module"}
+{
+  "name": "read-and-spell",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs",
+    "build:www": "node scripts/build-www.mjs",
+    "sync": "npm run build:www && npx cap sync",
+    "assets": "npx @capacitor/assets generate --ios --android --assetPath store/assets --iconBackgroundColor '#23408e' --splashBackgroundColor '#f3f6ff' --splashBackgroundColorDark '#0e1730'"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/core": "^8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/ios": "^8.7.1"
+  }
+}

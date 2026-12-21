@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Read &amp; Spell</string>
+    <string name="title_activity_main">Read &amp; Spell</string>
+    <string name="package_name">id.rukmono.readspell</string>
+    <string name="custom_url_scheme">id.rukmono.readspell</string>
+</resources>

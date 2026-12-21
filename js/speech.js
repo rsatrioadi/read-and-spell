@@ -3,7 +3,37 @@
 // keeps working offline. Android: install "English (United Kingdom)" in the
 // phone's text-to-speech settings. iPhone/iPad: British voices are built in.
 
-const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+// In the App Store / Google Play build (Capacitor), speak with the phone's own
+// text-to-speech engine through @capacitor-community/text-to-speech, because
+// Android's WebView has no Web Speech API. The shim below looks like
+// window.speechSynthesis so the rest of this file stays the same.
+const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+const nativeTTS = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.TextToSpeech;
+
+function nativeSynth(T) {
+  let all = [];
+  const changed = [];
+  let stopping = Promise.resolve();
+  T.getSupportedVoices().then(({ voices }) => {
+    all = (voices || []).map((v, i) => ({ name: v.name, lang: v.lang, localService: v.localService !== false, default: !!v.default, voiceURI: v.voiceURI, index: i }));
+    changed.forEach((f) => f());
+  }).catch(() => {});
+  return {
+    paused: false,
+    getVoices: () => all,
+    addEventListener: (name, f) => { if (name === 'voiceschanged') changed.push(f); },
+    resume() {},
+    cancel() { stopping = T.stop().catch(() => {}); },
+    speak(u) {
+      const o = { text: u.text, lang: u.lang || 'en-GB', rate: u.rate || 1, pitch: u.pitch || 1, volume: 1, category: 'ambient' };
+      if (u.voice && Number.isInteger(u.voice.index)) o.voice = u.voice.index;
+      stopping.then(() => T.speak(o)).then(() => u.onend && u.onend(), () => u.onerror && u.onerror());
+    },
+  };
+}
+
+const synth = nativeTTS ? nativeSynth(nativeTTS) : (typeof window !== 'undefined' ? window.speechSynthesis : null);
+const Utterance = nativeTTS ? function (text) { this.text = text; } : (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null);
 let voices = [];
 let chosen = null;
 let rate = 0.85;
@@ -12,7 +42,7 @@ const NAME = { gb: 'British', us: 'American' };
 const REGION = { gb: 'United Kingdom', us: 'United States' };
 const listeners = new Set();
 
-export const supported = () => !!synth && typeof SpeechSynthesisUtterance !== 'undefined';
+export const supported = () => !!synth && !!Utterance;
 
 function score(v) {
   const lang = (v.lang || '').replace('_', '-').toLowerCase();
@@ -77,7 +107,7 @@ export function say(parts, opts = {}) {
   if (synth.paused) synth.resume();
   const v = current();
   return chunks.reduce((p, text) => p.then(() => new Promise((res) => {
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new Utterance(text);
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = dialect === 'us' ? 'en-US' : 'en-GB';
     u.rate = opts.rate || rate;
     u.pitch = 1;

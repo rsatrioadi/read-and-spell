@@ -1,0 +1,85 @@
+# Builds for the App Store and Google Play, plus store screenshots.
+# Runs on pushes to store-release (not main), or by hand from the Actions tab.
+name: Store builds
+
+on:
+  push:
+    branches: [store-release]
+  workflow_dispatch:
+
+jobs:
+  web-tests:
+    name: Web app tests and store screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save playwright@1 http-server@14
+      - name: Point the tests' Playwright import at this install
+        run: sudo mkdir -p /opt/node22/lib/node_modules && sudo ln -sfn "$PWD/node_modules/playwright" /opt/node22/lib/node_modules/playwright
+      - run: npm test
+      - name: Browser checks (phone and tablet, every question type, accents)
+        run: |
+          npx http-server -p 8080 -s . &
+          sleep 2
+          node tests/e2e.mjs
+          node tests/e2e-types.mjs
+          node tests/e2e-dialect.mjs
+      - name: Store screenshots and feature graphic
+        run: |
+          npx http-server -p 8080 -s . &
+          sleep 2
+          node store/screenshots.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: store-screenshots, path: store/screenshots }
+
+  android:
+    name: Android (Google Play bundle)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build:www && npx cap sync android
+      - name: Build debug APK and release bundle
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug bundleRelease
+      - name: Sign the bundle with the upload key, if the repository has one
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > upload.jks
+          jarsigner -keystore upload.jks -storepass "$KEYSTORE_PASSWORD" -sigalg SHA256withRSA -digestalg SHA-256 \
+            android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          rm upload.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-builds
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+
+  ios:
+    name: iOS (simulator build check)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:www && npx cap sync ios
+      - name: Build for the iOS simulator (no signing)
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          test "${PIPESTATUS[0]}" -eq 0

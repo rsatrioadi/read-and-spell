@@ -2,13 +2,15 @@ import { GPCS } from './content.js';
 import * as E from './engine.js';
 import * as TTS from './speech.js';
 
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 
 // Android/Chrome install prompt: keep the event and offer our own button.
 let installEvt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; document.getElementById('install')?.removeAttribute('hidden'); });
 addEventListener('appinstalled', () => { installEvt = null; document.getElementById('install')?.setAttribute('hidden', ''); });
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Running inside the App Store / Google Play build (Capacitor): files are bundled, no service worker needed.
+const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const standalone = () => native() || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const KEY = 'readspell.v1';
 let course = E.buildCourse();
 const app = document.getElementById('app');
@@ -186,7 +188,7 @@ function setup(first) {
     <div class="row" style="margin-top:8px" id="dia">${['gb', 'us'].map((d) => `<button class="btn" data-d="${d}" aria-pressed="${(state.settings.dialect || 'gb') === d}" style="flex:1;${(state.settings.dialect || 'gb') === d ? 'background:var(--blue);color:#fff' : ''}">${d === 'gb' ? 'British' : 'American'}</button>`).join('')}</div>
     <p class="muted" style="font-size:14px">Changes the voice and a few spellings (centre or center, favourite or favorite, mum or mom). The lessons follow the UK phonics order either way.</p>
   </div>
-  <p>This page is for a grown-up. Choose the accent, then pick where to start. Everything before it is treated as known but still comes back for quick checks, and anything he gets wrong is practised again.</p>
+  <p>This page is for a grown-up. Choose the accent, then pick where to start. Everything before it is treated as known but still comes back for quick checks, and anything your child gets wrong is practised again.</p>
   <div class="opts" style="margin:14px 0">
     ${stages.map((s) => `<button class="opt" data-idx="${s.idx}" style="font-size:19px;text-align:left">${esc(s.stage)}<span class="muted" style="font-weight:400;font-size:15px;margin-left:auto">${esc(stageHint(s.stage))}</span></button>`).join('')}
   </div>
@@ -612,6 +614,7 @@ function grownups() {
     <div class="row" style="margin-top:8px"><button class="btn" id="restart">Choose a new starting point</button></div>
     <p class="muted" style="font-size:14px">This clears progress on this device.</p>
   </div>
+  <p class="muted" style="font-size:14px;text-align:center">No ads, no accounts, and nothing leaves this device. <a href="privacy.html" style="color:inherit">Privacy policy</a></p>
   <p class="muted" style="font-size:14px;text-align:center" id="off">Version ${VERSION}</p>`;
   speakers.test = ['The quick brown fox jumps over the lazy dog.'];
   bindSay();
@@ -644,14 +647,15 @@ async function offlineStatus() {
   const el = $('#off');
   if (!el) return;
   let msg = `Version ${VERSION}. `;
-  if (!('serviceWorker' in navigator)) msg += 'Offline mode is not available in this browser.';
+  if (native()) msg += 'Works offline.';
+  else if (!('serviceWorker' in navigator)) msg += 'Offline mode is not available in this browser.';
   else if (navigator.serviceWorker.controller) msg += 'Ready to use offline.' + (standalone() ? ' Installed.' : ' To install: browser menu, then Add to Home screen or Install app.');
   else msg += 'Open the app once more with internet to finish setting up offline use.';
   el.textContent = msg;
 }
 
 // ---------- offline ----------
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !native()) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 

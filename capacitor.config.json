@@ -1,0 +1,8 @@
+{
+  "appId": "id.rukmono.readspell",
+  "appName": "Read & Spell",
+  "webDir": "www",
+  "backgroundColor": "#f3f6ff",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "android": { "allowMixedContent": false, "captureInput": false, "webContentsDebuggingEnabled": false }
+}
