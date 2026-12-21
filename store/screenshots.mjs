@@ -46,9 +46,9 @@ for (const [name, [w, h, s]] of Object.entries(TARGETS)) {
     if (want.includes(t) && !got.has(t)) { got.add(t); await shot(`${2 + want.indexOf(t)}-${t}`); }
     await answer(page, true);
   }
-  if (await page.$('#home')) { await page.waitForTimeout(300); await shot('8-done'); await page.click('#home'); }
+  if (await page.$('#home')) { await page.waitForTimeout(300); await shot('7-done'); await page.click('#home'); }
   await page.waitForSelector('.stats');
-  await shot('1-home');
+  await shot('9-home');
   console.log(name, 'captured', [...got].join(', ') || 'nothing beyond home');
   await ctx.close();
 }
